@@ -2,6 +2,10 @@
 
 Open-source starter kits for developers building agent harnesses that need access to wallets and USDC to autonomously pay for x402 and Nanopayment-enabled services via the [Circle Agent Stack](https://developers.circle.com/agent-stack). Each kit wires the Agent Stack — agent wallets, nanopayments, and the [Circle Agent Marketplace](https://agents.circle.com/services) — into a different popular AI agent framework and drops you into an interactive terminal chat with the agent.
 
+<a href="https://studio.arc.io/app?prompt=Clone%20the%20GitHub%20repo%20https%3A%2F%2Fgithub.com%2Fcirclefin%2Fagent-stack-starter-kits%20and%20help%20me%20run%20it%20locally%2C%20then%20walk%20me%20through%20how%20it%20works.">
+  <img src="try-it-on-arc-studio.png" alt="Try it on Arc Studio" width="183" height="38">
+</a>
+
 <img width="1200" height="600" alt="Claude Agent Terminal" src="demo.gif" />
 
 ## The shape of these kits

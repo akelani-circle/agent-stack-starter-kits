@@ -16,7 +16,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { generateText, isStepCount } from 'ai';
+import { generateText, isStepCount, pruneMessages } from 'ai';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createOpenAI } from '@ai-sdk/openai';
 import type { JSONValue, LanguageModel, ModelMessage } from 'ai';
@@ -103,6 +103,18 @@ export async function runTurn(
     messages,
     providerOptions,
     stopWhen: isStepCount(30),
+    // OpenAI only: send no reasoning back to the model, as AI SDK 4 did. AI
+    // SDK 7 replays OpenAI reasoning items on every step and turn, and with
+    // them GPT-5.6 often answered a declined command with an empty message.
+    // `pruneMessages` in `prepareStep` is the SDK's documented way to drop
+    // reasoning parts. Anthropic is left alone: its docs say to keep signed
+    // thinking blocks in the conversation.
+    prepareStep:
+      config.provider === 'openai'
+        ? ({ messages: stepMessages }) => ({
+            messages: pruneMessages({ messages: stepMessages, reasoning: 'all' }),
+          })
+        : undefined,
     abortSignal: signal,
     onStepEnd: ({ text, toolCalls, finishReason }) => {
       stepCount++;

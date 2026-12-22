@@ -66,6 +66,27 @@ function out(line: string): void {
 const balance = createBalanceReadout(() => ui);
 
 /**
+ * The code and message to show for a model error event. ADK 2 reports a failed
+ * Gemini call as `UNKNOWN_ERROR` with a help link and the raw API error JSON
+ * as the message; when that JSON is there, show its own code and message.
+ */
+function modelError(event: Event): { code: string; message: string } {
+  const code = String(event.errorCode);
+  const message = event.errorMessage ?? '(no message)';
+  const start = message.indexOf('{"error"');
+  if (start === -1) return { code, message };
+  try {
+    const parsed = JSON.parse(message.slice(start)) as {
+      error?: { code?: number | string; message?: string };
+    };
+    if (!parsed.error?.message) return { code, message };
+    return { code: String(parsed.error.code ?? code), message: parsed.error.message };
+  } catch {
+    return { code, message };
+  }
+}
+
+/**
  * Pull the agent's prose out of an event: text parts only, with any reasoning
  * "thought" parts dropped so the final reply prints clean.
  */
@@ -168,7 +189,8 @@ async function main(): Promise<void> {
           if (isProviderOverloaded(event.errorMessage ?? event.errorCode)) {
             log(yellow('The LLM provider is overloaded. This is transient; try again in a moment.'));
           }
-          log(red(`model error ${event.errorCode}: ${event.errorMessage ?? '(no message)'}`));
+          const error = modelError(event);
+          log(red(`model error ${error.code}: ${error.message}`));
           continue;
         }
         if (!isFinalResponse(event)) continue;

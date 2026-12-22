@@ -60,7 +60,7 @@ export function buildTools(ask: AskFn) {
   return {
     [TOOL_NAMES.SHELL]: tool({
       description: TOOL_DESCRIPTIONS[TOOL_NAMES.SHELL],
-      parameters: z.object({
+      inputSchema: z.object({
         command: z.string().describe(PARAM_DESCRIPTIONS.command),
       }),
       execute: ({ command }) => executeShell(command, io),
@@ -68,7 +68,7 @@ export function buildTools(ask: AskFn) {
 
     [TOOL_NAMES.READ_FILE]: tool({
       description: TOOL_DESCRIPTIONS[TOOL_NAMES.READ_FILE],
-      parameters: z.object({
+      inputSchema: z.object({
         filePath: z.string().describe(PARAM_DESCRIPTIONS.filePath),
         offset: z.number().int().positive().optional().describe(PARAM_DESCRIPTIONS.offset),
         limit: z.number().int().positive().optional().describe(PARAM_DESCRIPTIONS.limit),
@@ -78,7 +78,7 @@ export function buildTools(ask: AskFn) {
 
     [TOOL_NAMES.GREP]: tool({
       description: TOOL_DESCRIPTIONS[TOOL_NAMES.GREP],
-      parameters: z.object({
+      inputSchema: z.object({
         pattern: z.string().describe(PARAM_DESCRIPTIONS.pattern),
         searchPath: z.string().optional().describe(PARAM_DESCRIPTIONS.searchPath),
         glob: z.string().optional().describe(PARAM_DESCRIPTIONS.glob),

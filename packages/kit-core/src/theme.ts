@@ -264,7 +264,7 @@ export function replyBlock(text: string | null | undefined): string {
 /**
  * The frame for prose the model emits mid-turn, in the kits whose frameworks
  * stream it (the Claude Agent SDK's message stream, the Vercel AI SDK's
- * `onStepFinish`). Deliberately unclosed and labelled differently from
+ * `onStepEnd`). Deliberately unclosed and labelled differently from
  * `replyBlock`: it marks thinking-aloud between tool calls, not the answer.
  */
 export function streamedBlock(text: string): string {

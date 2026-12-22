@@ -16,10 +16,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { generateText } from 'ai';
+import { generateText, isStepCount } from 'ai';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { createOpenAI } from '@ai-sdk/openai';
-import type { CoreMessage, JSONValue, LanguageModel } from 'ai';
+import type { JSONValue, LanguageModel, ModelMessage } from 'ai';
 import type { ProviderConfig } from './config';
 import type { CircleTools } from './tools';
 import { kitLine, streamedBlock, yellow } from './theme';
@@ -50,7 +50,7 @@ function pickModel(config: ProviderConfig): {
   // This agent is nothing but tool calls, and we want the reasoning, so use the
   // Responses API instead.
   //
-  // The Responses model defaults `strictSchemas` to true, which turns on
+  // The Responses model defaults `strictJsonSchema` to true, which turns on
   // OpenAI's strict tool-calling mode: every property must appear in
   // `required`, with optional ones expressed as nullable instead of omitted.
   // This kit's tool schemas use ordinary zod `.optional()` fields (offset,
@@ -59,7 +59,7 @@ function pickModel(config: ProviderConfig): {
   const openai = createOpenAI({ apiKey: config.providerApiKey });
   return {
     model: openai.responses(config.model),
-    providerOptions: { openai: { strictSchemas: false } },
+    providerOptions: { openai: { strictJsonSchema: false } },
   };
 }
 
@@ -72,15 +72,15 @@ function pickModel(config: ProviderConfig): {
  * from those skill documents, which the agent reads with `read_file` when one
  * turns out to be relevant.
  *
- * Uses `generateText` with `maxSteps: 30` so the SDK drives the tool-call loop
+ * Uses `generateText` with `stopWhen: isStepCount(30)` so the SDK drives the tool-call loop
  * automatically: model → tool call → tool result → model → … until the model
  * produces a final text response or the step cap is hit.
  *
- * `onStepFinish` fires after each step (including tool execution). We use it to
+ * `onStepEnd` fires after each step (including tool execution). We use it to
  * stream intermediate agent text to the terminal so the user can follow the
  * reasoning before the final reply.
  *
- * Returns both the final text and `response.messages` — the full set of
+ * Returns both the final text and `responseMessages` — the full set of
  * assistant and tool-result messages the SDK generated. The caller appends
  * these to the running `messages` array to preserve conversation context for
  * the next turn.
@@ -88,23 +88,23 @@ function pickModel(config: ProviderConfig): {
 export async function runTurn(
   config: ProviderConfig,
   system: string,
-  messages: CoreMessage[],
+  messages: ModelMessage[],
   tools: CircleTools,
   signal?: AbortSignal,
-): Promise<{ text: string; responseMessages: CoreMessage[] }> {
+): Promise<{ text: string; responseMessages: ModelMessage[] }> {
   const { model, providerOptions } = pickModel(config);
 
   let stepCount = 0;
 
   const result = await generateText({
     model,
-    system,
+    instructions: system,
     tools,
     messages,
     providerOptions,
-    maxSteps: 30,
+    stopWhen: isStepCount(30),
     abortSignal: signal,
-    onStepFinish: ({ text, toolCalls, finishReason }) => {
+    onStepEnd: ({ text, toolCalls, finishReason }) => {
       stepCount++;
       // Prose the model emitted *alongside a tool call* is thinking-aloud, and
       // printing it as it arrives is what keeps a long turn from looking frozen
@@ -124,7 +124,7 @@ export async function runTurn(
 
   return {
     text: result.text,
-    // Cast: ResponseMessage is a subset of CoreMessage, safe to widen.
-    responseMessages: result.response.messages as CoreMessage[],
+    // All steps' messages. `result.response` is only the final step's now.
+    responseMessages: result.responseMessages,
   };
 }

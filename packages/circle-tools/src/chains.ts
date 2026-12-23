@@ -25,10 +25,17 @@
  * These are the chains the *terminal UI* reads balances on, so a readout has
  * something to say before any service has been chosen.
  */
-export type Chain = 'BASE' | 'POLYGON';
+export type Chain = 'ARC' | 'BASE' | 'POLYGON';
 
 /** Chain used for wallet and Gateway reads that are not bound to a service. */
 export const DEFAULT_CHAIN: Chain = 'BASE';
+
+/**
+ * Chains a wallet's USDC is read on. A wallet has one address but a separate
+ * balance per chain. Circle's setup guide starts new wallets on Arc, and many
+ * marketplace services settle on Base.
+ */
+export const BALANCE_CHAINS: readonly Chain[] = ['ARC', 'BASE'];
 
 interface ChainInfo {
   /** Value passed to the Circle CLI `--chain` flag. */
@@ -44,6 +51,11 @@ interface ChainInfo {
 }
 
 const CHAINS: Record<Chain, ChainInfo> = {
+  ARC: {
+    cli: 'ARC',
+    label: 'Arc',
+    networks: ['eip155:5042', 'arc'],
+  },
   BASE: {
     cli: 'BASE',
     label: 'Base',
@@ -57,7 +69,7 @@ const CHAINS: Record<Chain, ChainInfo> = {
 };
 
 /** Order a price is quoted in when a listing offers more than one chain. */
-export const CHAIN_PREFERENCE: readonly Chain[] = ['BASE', 'POLYGON'];
+export const CHAIN_PREFERENCE: readonly Chain[] = ['BASE', 'POLYGON', 'ARC'];
 
 /** The Circle CLI `--chain` value for a chain. */
 export function chainCli(chain: Chain): string {
@@ -71,8 +83,8 @@ export function chainLabel(chain: Chain): string {
 
 /**
  * Map an x402 `accepts[].network` value to a chain this package names, or null
- * for anything else. Null does not mean "unpayable" — only "not one of the two
- * this package quotes a listing price in".
+ * for anything else. Null does not mean "unpayable" — only "not one of the
+ * chains this package quotes a listing price in".
  */
 export function chainFromNetwork(network: string): Chain | null {
   const n = network.toLowerCase();

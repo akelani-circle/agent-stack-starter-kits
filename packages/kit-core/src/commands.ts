@@ -121,13 +121,19 @@ export function createCommandRouter(ctx: CommandContext) {
       return;
     }
     for (const w of wallets) {
-      try {
-        const balance = await circle.getBalance({ address: w.address });
-        const usdc = balance.tokens.find((t) => t.symbol === 'USDC')?.amount ?? '0';
-        ctx.out(`  ${circle.shortAddress(w.address)}  $${usdc} USDC`);
-      } catch {
-        ctx.out(`  ${circle.shortAddress(w.address)}  ${dim('(balance read failed)')}`);
-      }
+      const amounts = await Promise.all(
+        circle.BALANCE_CHAINS.map(async (chain) => {
+          const label = circle.chainLabel(chain);
+          try {
+            const balance = await circle.getBalance({ address: w.address, chain });
+            const usdc = balance.tokens.find((t) => t.symbol === 'USDC')?.amount ?? '0';
+            return `$${usdc} USDC on ${label}`;
+          } catch {
+            return dim(`(${label} balance read failed)`);
+          }
+        }),
+      );
+      ctx.out(`  ${circle.shortAddress(w.address)}  ${amounts.join(' · ')}`);
     }
     await ctx.refreshBalance();
   }

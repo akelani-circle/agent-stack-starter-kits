@@ -28,7 +28,7 @@
  * as well as its name, so the gate can ask about the command itself rather than
  * about the tool — see `agent.ts`. Nothing here needs `ask` as a result.
  */
-import { FunctionTool } from '@google/adk';
+import { FunctionTool, type BaseTool } from '@google/adk';
 import { z } from 'zod';
 import {
   executeGrep,
@@ -84,6 +84,6 @@ const grepTool = new FunctionTool({
 });
 
 /** Build the ADK tool set. */
-export function buildTools(): FunctionTool[] {
+export function buildTools(): BaseTool[] {
   return [shellTool, readFileTool, grepTool];
 }

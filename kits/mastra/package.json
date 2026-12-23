@@ -18,9 +18,9 @@
     "@agent-stack-starter-kits/agent-cli": "workspace:*",
     "@agent-stack-starter-kits/circle-tools": "workspace:*",
     "@agent-stack-starter-kits/kit-core": "workspace:*",
-    "@mastra/core": "^1.35.0",
+    "@mastra/core": "^1.91.0",
     "dotenv": "^17.4.2",
-    "zod": "^4.3.6"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^20.14.0",

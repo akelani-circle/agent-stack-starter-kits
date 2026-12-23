@@ -27,7 +27,7 @@
  * a typed tool had something to call.
  */
 import { runCircleJson } from './cli';
-import { chainCli, chainLabel, DEFAULT_CHAIN, type Chain } from './chains';
+import { BALANCE_CHAINS, chainCli, chainLabel, DEFAULT_CHAIN, type Chain } from './chains';
 import type { AgentWallet, TokenBalance, WalletBalance } from './types';
 
 /**
@@ -42,8 +42,7 @@ const READ_RETRIES = 3;
 
 export interface GetBalanceInput {
   address: string;
-  /** Chain to read the balance on. Defaults to Base. */
-  chain?: Chain;
+  chain: Chain;
 }
 
 interface RawWallet {
@@ -96,11 +95,11 @@ export async function getBalance(input: GetBalanceInput): Promise<WalletBalance>
       '--address',
       input.address,
       '--chain',
-      chainCli(input.chain ?? DEFAULT_CHAIN),
+      chainCli(input.chain),
       '--output',
       'json',
     ],
-    { retries: READ_RETRIES },
+    { retries: READ_RETRIES, concurrent: true },
   );
   const rawTokens = raw.data?.balances ?? raw.data?.tokens ?? [];
   const tokens: TokenBalance[] = rawTokens.map((t) => ({
@@ -153,47 +152,56 @@ async function usdcAmountOf(address: string, chain: Chain): Promise<string> {
 
 /**
  * Fetch a compact USDC balance summary for the agent's *funded* wallet, for UI
- * display. Scans every wallet and surfaces the one holding the most USDC, so
- * the readout reflects the wallet actually worth using rather than always the
- * first-listed wallet (which is frequently empty). Falls back to the first
- * wallet when none hold USDC. Returns null when no wallet exists yet (e.g.
- * before setup) so a caller can simply hide the readout. Best-effort: a caller
- * should treat a throw as "unknown" and never break the session over a balance
- * read.
+ * display. Scans every wallet on every `BALANCE_CHAINS` chain and surfaces the
+ * largest single balance, so the readout reflects the wallet and chain actually
+ * worth using rather than always the first-listed wallet (which is frequently
+ * empty). Falls back to the first wallet when none hold USDC. Returns null when
+ * no wallet exists yet (e.g. before setup) so a caller can simply hide the
+ * readout. Best-effort: a caller should treat a throw as "unknown" and never
+ * break the session over a balance read.
  *
- * The full scan costs one `wallet list` plus one `wallet balance` per wallet,
- * and every CLI call is a process spawn and a network round trip — a cost paid
- * on each refresh, i.e. after every agent turn. So the wallet it settles on is
- * remembered and re-read on its own for `WALLET_PICK_TTL_MS`, which is the
- * common case (funds stay in the wallet the agent spends from) and costs a
- * single call. The scan returns whenever the pick expires, reads empty, or is
+ * The full scan costs one `wallet list` plus one `wallet balance` per wallet
+ * and chain, and every CLI call is a process spawn and a network round trip — a
+ * cost paid on each refresh, i.e. after every agent turn. So the wallet and chain
+ * it settles on are remembered and re-read on their own for `WALLET_PICK_TTL_MS`,
+ * which is the common case (funds stay in the wallet the agent spends from) and
+ * costs a single call. The scan returns whenever the pick expires, reads empty, or is
  * invalidated, so a wrong pick corrects itself rather than sticking.
  */
-export async function walletUsdcBalance(
-  chain: Chain = DEFAULT_CHAIN,
-): Promise<UsdcBalanceSummary | null> {
+export async function walletUsdcBalance(): Promise<UsdcBalanceSummary | null> {
   const cached = walletPick;
-  if (cached && cached.chain === chain && Date.now() - cached.at < WALLET_PICK_TTL_MS) {
-    const usdc = await usdcAmountOf(cached.address, chain);
+  if (cached && Date.now() - cached.at < WALLET_PICK_TTL_MS) {
+    const usdc = await usdcAmountOf(cached.address, cached.chain);
     // Zero reads as "this may no longer be the wallet worth showing" — funds
     // could have landed in another one — so it falls through to a full scan,
     // which costs exactly what an unconditional scan would have.
-    if (Number(usdc) > 0) return { address: cached.address, usdc, chain };
+    if (Number(usdc) > 0) return { address: cached.address, usdc, chain: cached.chain };
     walletPick = null;
   }
 
   const wallets = await listWallets();
   if (wallets.length === 0) return null;
-  const balances = await Promise.all(
-    wallets.map(async (w) => ({ address: w.address, usdc: await usdcAmountOf(w.address, chain) })),
-  );
+  // Chains in parallel, wallets in turn: a second chain adds no waiting, and an
+  // account with many wallets does not start a CLI process for each at once.
+  const balances: UsdcBalanceSummary[] = [];
+  for (const { address } of wallets) {
+    balances.push(
+      ...(await Promise.all(
+        BALANCE_CHAINS.map(async (chain) => ({
+          address,
+          chain,
+          usdc: await usdcAmountOf(address, chain),
+        })),
+      )),
+    );
+  }
   // Highest USDC wins; the first wallet is the fallback when every wallet is
   // empty (reduce seeds with balances[0], so a no-funds scan returns it).
   const chosen = balances.reduce((best, cur) =>
     Number(cur.usdc) > Number(best.usdc) ? cur : best,
   );
-  walletPick = { address: chosen.address, chain, at: Date.now() };
-  return { address: chosen.address, usdc: chosen.usdc, chain };
+  walletPick = { address: chosen.address, chain: chosen.chain, at: Date.now() };
+  return chosen;
 }
 
 /** Abbreviate an EVM address for display, e.g. `0x6be2…fbb5`. */

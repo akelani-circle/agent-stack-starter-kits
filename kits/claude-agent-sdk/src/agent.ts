@@ -46,13 +46,6 @@ export const SHELL_TOOL = 'Bash';
 const TOOLS = [SHELL_TOOL, 'Read', 'Grep', 'Glob'];
 
 /**
- * Everything except the shell runs unprompted; `canUseTool` never sees these.
- * Derived from `TOOLS` rather than listed again, so a tool added to one list
- * cannot silently miss the other.
- */
-const AUTO_ALLOWED = TOOLS.filter((tool) => tool !== SHELL_TOOL);
-
-/**
  * Build the Claude Agent SDK `query` options.
  *
  * There is no tool layer here and no playbook. The system prompt is `kit-core`'s:
@@ -81,7 +74,10 @@ export async function buildQueryOptions(
     model: config.model,
     systemPrompt: await buildInstructions(),
     tools: TOOLS,
-    allowedTools: AUTO_ALLOWED,
+    // No `allowedTools`: a bare entry there approves the whole tool before
+    // `canUseTool` is asked, and the SDK warns about exactly that at startup.
+    // `canUseTool` allows everything but a spending shell command instead, so
+    // Read, Grep and Glob still run unprompted.
     // Where the user's own terminal would be, and where a global skill install
     // expects to land.
     cwd: homedir(),

@@ -100,10 +100,17 @@ function finalContentOf(result: AgentResult): unknown {
 function textContentOf(content: unknown): string | null {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return null;
-  const blocks = content as Array<{ type?: string; text?: unknown }>;
+  // Newer @langchain/anthropic returns Claude's thinking blocks alongside the
+  // text. They are not part of the answer, so they are left out here.
+  const blocks = (content as Array<{ type?: string; text?: unknown }>).filter(
+    (block) => !REASONING_BLOCK_TYPES.has(block.type ?? ''),
+  );
   if (!blocks.every((block) => block.type === 'text' && typeof block.text === 'string')) return null;
   return blocks.map((block) => block.text as string).join('');
 }
+
+/** Content block types that carry the model's reasoning rather than its reply. */
+const REASONING_BLOCK_TYPES = new Set(['thinking', 'redacted_thinking', 'reasoning']);
 
 /**
  * Invoke the agent and drive it to completion for one conversation turn.

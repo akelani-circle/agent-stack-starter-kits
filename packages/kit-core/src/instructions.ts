@@ -25,11 +25,14 @@
  * to those documents changes every kit's behaviour without a release, which is
  * the point of reading them off disk rather than baking them in.
  *
- * What is left is the part no skill can supply: a line of identity, and how to
- * hold a terminal. An editor hands a model a page of the latter for free; a bare
- * agent has to be given it, and without it re-runs a malformed command against
- * an error that already named the missing flag.
+ * What is left is the part no skill can supply: a line of identity, which
+ * balances the kit itself puts on screen, and how to hold a terminal. An editor
+ * hands a model a page of the last for free; a bare agent has to be given it, and
+ * without it re-runs a malformed command against an error that already named the
+ * missing flag.
  */
+import { BALANCE_CHAINS, chainLabel } from '@agent-stack-starter-kits/circle-tools';
+
 import { formatSkillsIndex, listSkills, SKILLS_DIR } from './skills';
 
 export const SETUP_SKILL_URL = 'https://agents.circle.com/skills/setup.md';
@@ -51,6 +54,12 @@ const RETURNING_PROMPT =
 const IDENTITY =
   "You manage the user's Circle USDC wallet by running the `circle` CLI in your shell, and your " +
   'skills tell you how.';
+
+/** Keeps the agent's answer in line with the balance pinned under it. */
+const BALANCE_RULE =
+  'A wallet holds a separate USDC balance on each chain. Before you say how much USDC the user ' +
+  `has, check every wallet on ${BALANCE_CHAINS.map(chainLabel).join(' and ')}, and name the chain ` +
+  'next to each amount.';
 
 /**
  * How to work a terminal, and nothing about Circle.
@@ -94,7 +103,7 @@ export async function buildInstructions(): Promise<string> {
     skills.length > 0
       ? `${SKILLS_PREAMBLE}\n\n${formatSkillsIndex(skills)}`
       : NO_SKILLS_PREAMBLE;
-  return `${IDENTITY}\n\n${rules}\n\n## Skills\n\n${section}`;
+  return `${IDENTITY}\n\n${BALANCE_RULE}\n\n${rules}\n\n## Skills\n\n${section}`;
 }
 
 /**

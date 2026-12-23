@@ -36,6 +36,7 @@ import { format } from 'node:util';
 import { Box, render, Static, Text, type Instance } from 'ink';
 import TextInput from 'ink-text-input';
 import { useEffect, useState, useSyncExternalStore, type ReactElement } from 'react';
+import wrapAnsi from 'wrap-ansi';
 
 // Shared retry + per-attempt hang timeout, re-exported so kits import it from
 // the same package as the chat UI (see ./retry).
@@ -175,6 +176,9 @@ const colored = Boolean(process.stdout.isTTY) && !process.env['NO_COLOR'];
 const userStyle = (s: string): string => (colored ? `\x1b[1m\x1b[36m${s}\x1b[39m\x1b[22m` : s);
 const dimStyle = (s: string): string => (colored ? `\x1b[2m${s}\x1b[22m` : s);
 
+/** Erase the screen and the scrollback, then move to the top left corner. */
+const CLEAR_TERMINAL = '\x1b[2J\x1b[3J\x1b[H';
+
 const MASK = '••••••';
 
 /**
@@ -294,6 +298,23 @@ function createInkUi(options: ChatUiOptions): ChatUi {
   console.error = capture();
   console.warn = capture();
 
+  // A narrower terminal wraps the box Ink has already drawn onto extra rows. Ink
+  // does not count those when it erases the old frame, so pieces of it would stay
+  // on screen. Clear everything and print the scrollback again instead. Ink's own
+  // resize handler is added later, by `render`, so it draws the new frame below.
+  let columns = process.stdout.columns;
+  const onResize = (): void => {
+    const narrower = process.stdout.columns < columns;
+    columns = process.stdout.columns;
+    if (!narrower) return;
+    instance.clear();
+    const lines = snapshot.logs.map(
+      ({ text }) => `${wrapAnsi(text, columns, { trim: false, hard: true })}\n`,
+    );
+    process.stdout.write(CLEAR_TERMINAL + lines.join(''));
+  };
+  process.stdout.on('resize', onResize);
+
   const instance: Instance = render(<App store={store} onSubmit={submit} />, {
     // We own console patching (above); let Ink render straight to stdout.
     patchConsole: false,
@@ -314,6 +335,7 @@ function createInkUi(options: ChatUiOptions): ChatUi {
       console.log = original.log;
       console.error = original.error;
       console.warn = original.warn;
+      process.stdout.off('resize', onResize);
       instance.unmount();
     },
   };

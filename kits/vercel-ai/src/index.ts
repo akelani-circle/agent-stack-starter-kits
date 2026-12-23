@@ -17,7 +17,7 @@
  */
 
 import 'dotenv/config';
-import type { CoreMessage } from 'ai';
+import type { ModelMessage } from 'ai';
 
 import {
   createChatUi,
@@ -74,9 +74,9 @@ const balance = createBalanceReadout(() => ui);
  */
 async function runAgentTurn(
   config: KitConfig,
-  messages: CoreMessage[],
+  messages: ModelMessage[],
   tools: CircleTools,
-): Promise<{ text: string; responseMessages: CoreMessage[] }> {
+): Promise<{ text: string; responseMessages: ModelMessage[] }> {
   // Rebuilt every turn rather than once for the whole session: it reads the
   // skills index off disk, and the agent's own opening turn can install skills
   // that were not present when the session began. `generateText` is stateless
@@ -139,14 +139,14 @@ async function main(): Promise<void> {
   await ensureSession({ ask, log, bold });
   await balance.refresh();
 
-  // Conversation history — the running CoreMessage[] that grows each turn. The
+  // Conversation history — the running ModelMessage[] that grows each turn. The
   // Vercel AI SDK's `generateText` is stateless: we own the history and pass it
-  // back on every call. `result.response.messages` gives us all the assistant +
+  // back on every call. `result.responseMessages` gives us all the assistant +
   // tool-result messages the SDK generated so we can append them.
   //
   // On a machine with no skills the first message is Circle's own bootstrap
   // line, so the first turn installs them; otherwise it is a status check.
-  let messages: CoreMessage[] = [{ role: 'user', content: await buildInitialPrompt() }];
+  let messages: ModelMessage[] = [{ role: 'user', content: await buildInitialPrompt() }];
 
   // Built after `ask` exists: the shell tool prompts through it before running
   // anything that spends. This is the Vercel AI SDK pattern — approval lives

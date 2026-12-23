@@ -255,8 +255,8 @@ async function main(): Promise<void> {
   // Human-in-the-loop. `canUseTool` is the SDK-native place for it, and it sees
   // the tool's arguments — which is what the gate now needs, because with a
   // shell the thing worth stopping is a command, not a tool. Everything but the
-  // shell is auto-allowed in agent.ts and never reaches this; a shell command
-  // that spends stops for a y/N, and every other one runs.
+  // shell is allowed here without a prompt; a shell command that spends stops
+  // for a y/N, and every other one runs.
   const canUseTool: CanUseTool = async (toolName, input): Promise<PermissionResult> => {
     const command = String((input as { command?: unknown }).command ?? '');
     if (toolName !== SHELL_TOOL || !requiresApproval(command)) {

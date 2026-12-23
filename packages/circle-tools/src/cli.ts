@@ -38,6 +38,11 @@ export interface CliOptions {
    * so a dropped connection never double-creates or double-pays.
    */
   retries?: number;
+  /**
+   * Run alongside other commands instead of waiting in the queue (see
+   * `enqueue`). Only for reads: two overlapping payments could double-spend.
+   */
+  concurrent?: boolean;
 }
 
 /**
@@ -111,8 +116,8 @@ export class CircleCliError extends Error {
 }
 
 /**
- * Serializes every CLI invocation: each call chains onto the previous one, so
- * exactly one `circle` process runs at a time.
+ * Serializes CLI invocations: each call chains onto the previous one, so they
+ * run one at a time. Only a read marked `concurrent` skips the queue.
  *
  * This preserves a guarantee the old `execFileSync` gave for free. Blocking the
  * thread meant two tool calls could never overlap; going async removes that, and
@@ -219,7 +224,8 @@ export async function runCircle(
     let exitCode: number | null = null;
     let detail: string;
     try {
-      const result = await enqueue(() => spawnCircle(binary, finalArgs, options));
+      const spawnOnce = () => spawnCircle(binary, finalArgs, options);
+      const result = await (options.concurrent ? spawnOnce() : enqueue(spawnOnce));
       if (result.code === 0) return result.stdout;
       ({ stdout, stderr } = result);
       exitCode = result.code;
